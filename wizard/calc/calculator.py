@@ -1,4 +1,5 @@
 from itertools import combinations_with_replacement
+from math import gcd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt 
@@ -313,21 +314,37 @@ class MaterialCalculator():
         Returns
         -------
         float
-            Surface formation energy in J/m^2.
+            Surface formation energy in J/m².
         """
-        atoms = self.atoms.copy()
-        bulk = surface(atoms, hkl, layers = layers, vacuum=0)
-        bulk.pbc = [True, True, True]
+        if layers < 1:
+            raise ValueError('layers must be positive')
+        divisor = gcd(*hkl)
+        indices = tuple(index // divisor for index in hkl) if divisor > 1 else hkl
+
+        atoms = self.atoms
+        bulk = surface(atoms, indices, layers=max(layers, 2))
+        # Matching sites in adjacent repeats give the full stacking translation.
+        # Reduce its lateral shift by whole in-plane vectors for an equivalent cell.
+        normal = layers * (bulk.positions[len(atoms)] - bulk.positions[0])
+        normal -= round(normal[1] / bulk.cell[1, 1]) * bulk.cell[1]
+        normal -= round(normal[0] / bulk.cell[0, 0]) * bulk.cell[0]
+        if layers == 1:
+            bulk = bulk[:len(atoms)]
+        bulk.cell[2] = normal
+        bulk.pbc = True
+
         if shuffle_symbols:
             Morph(bulk).shuffle_symbols()
+        relax_kwargs = {**self.kwargs, 'constant_cell': True}
         bulk.calc = self.calc
-        relax(bulk, constant_cell=True, **self.kwargs)
+        relax(bulk, **relax_kwargs)
 
         slab = bulk.copy()
         slab.pbc = [True, True, False]
+        slab.cell[2, :2] = 0.0
         slab.center(vacuum=10, axis=2)
         slab.calc = self.calc
-        relax(slab, constant_cell=True, **self.kwargs)
+        relax(slab, **relax_kwargs)
         box = slab.get_cell()
         S = np.linalg.norm(np.cross(box[0], box[1]))
         bulk_energy = bulk.get_potential_energy()
