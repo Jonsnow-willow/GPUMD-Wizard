@@ -3,6 +3,21 @@ from calorine.tools import relax_structure
 import itertools
 
 class Generator:
+    """Enumerate elemental and binary compositions on selected lattices.
+
+    Parameters
+    ----------
+    elements : sequence of str
+        Target elements used for unary structures and binary pairs.
+    symbols : sequence of str, optional
+        Additional elements to pair with each target element.
+    lattice_types : sequence of str
+        Lattice prototypes for each composition. Use lowercase names.
+    adjust_ratios : int, optional
+        For a value `n`, generate binary ratios `i:(n-i)` for
+        `i` from 1 to `n-1`. The default generates equal-ratio binaries.
+    """
+
     def __init__(self, elements = [], symbols= None, lattice_types = ['bcc', 'fcc', 'hcp'], adjust_ratios = None):
         self.alloy_infos = []        
         combinations = list(itertools.combinations(elements, 2))
@@ -34,9 +49,16 @@ class Generator:
         return ''
 
     def get_alloy_infos(self):
+        """Return the stored list of `AlloyInfo` objects."""
         return self.alloy_infos
     
     def get_bulk_structures(self, calc = None, supercell = {'bcc': (3,3,3), 'fcc': (3,3,3), 'hcp': (3,3,3)}):
+        """Build a list of new periodic ASE structures.
+
+        `supercell` maps each requested lattice type to its three repeat
+        counts. If `calc` is supplied, attach that ASE calculator to each
+        structure and relax it with Calorine before returning the list.
+        """
         frames = []
         for alloy_info in self.alloy_infos:
             atoms = alloy_info.create_bulk_atoms(supercell[alloy_info.lattice_type])

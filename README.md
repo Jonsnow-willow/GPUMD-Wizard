@@ -58,6 +58,9 @@ print("\n".join(properties.lattice_constant()))
 With `clamped=True`, the reported lattice constants remain 3.6100 Å and the
 volume is 11.761 Å³/atom. Omit it to relax the structure before evaluation.
 
+See the [core API reference](docs/api.md) for input and output units, return
+values, and the files each workflow produces.
+
 ## Authors:
 
 | Name                  | contact                           |

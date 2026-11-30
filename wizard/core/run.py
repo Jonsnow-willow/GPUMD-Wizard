@@ -10,16 +10,23 @@ from ..utils.io import dump_xyz
 
 
 class MolecularDynamics:
-    """Core MD driver.
-    Integrators (ensemble arg):
-      - nve: Velocity Verlet
-      - nvt_ber: Berendsen thermostat
-      - nvt_lan: Langevin (Bussi-Parrinello)
-      - npt_ber: Berendsen thermo+barostat
-    Steps atoms, logs thermo, optional dumps.
-    """
+    """Advance an ASE structure in place using a supplied calculator."""
 
     def __init__(self, atoms: Atoms, calc=None, temperature_K: float | None = None):
+        """Attach a calculator and set the initial velocities.
+
+        Parameters
+        ----------
+        atoms : ase.Atoms
+            Structure updated in place during the run.
+        calc : ase.calculators.calculator.Calculator
+            Required calculator providing potential energy and forces. The
+            ``npt_ber`` ensemble also requires stress.
+        temperature_K : float or None, optional
+            Initial temperature in K for Maxwell–Boltzmann velocities with
+            center-of-mass drift removed. With ``None``, the structure must
+            already have velocities.
+        """
         self.atoms = atoms
         if calc is None:
             raise ValueError("A calculator must be provided for NumPy-based MD.")
@@ -99,6 +106,37 @@ class MolecularDynamics:
         report_interval: int | None = None,
         **ensemble_kwargs,
     ):
+        """Integrate the selected ensemble and update the input structure.
+
+        Parameters
+        ----------
+        ensemble : str
+            ``nve`` uses velocity Verlet. ``nvt_ber`` and ``nvt_lan`` use
+            Berendsen and Langevin thermostats, respectively. ``npt_ber``
+            adds a Berendsen barostat.
+        timestep_fs : float, optional
+            Positive integration step in femtoseconds.
+        steps : int, optional
+            Number of integration steps.
+        dump_interval : int or None, optional
+            A positive interval appends a structure to ``dump.xyz`` on each
+            corresponding step in the current working directory.
+        report_interval : int or None, optional
+            A positive interval prints thermodynamic data to standard output
+            on each corresponding step. Step zero is always reported.
+        **ensemble_kwargs
+            The thermostatted ensembles require ``temperature_K`` in K and
+            a thermostat coupling time ``tau_T`` in fs. ``npt_ber`` also
+            requires the target ``pressure_GPa`` in GPa, a barostat coupling
+            time ``tau_P`` in fs, and a positive bulk modulus ``C_hydro`` in GPa.
+
+        Notes
+        -----
+        The target temperature for thermostatted ensembles is supplied to
+        this method separately from the initial temperature. Thermodynamic
+        output reports energy per atom in eV, temperature in K, and pressure
+        in GPa when the calculator supplies stress. The method returns ``None``.
+        """
         atoms = self.atoms
         integrator = self._initialize_integrator(
             ensemble,
@@ -125,15 +163,10 @@ class MolecularDynamics:
 
 
 class MCMD(MolecularDynamics):
-    """Hybrid MD + MC driver.
-    MC schemes (mc_scheme arg):
-      - swap: identity swap
-      - canonical: Boltzmann swap at T
-      - sgc: semi-grand-canonical (μ bias)
-      - vcsgc: variance-constrained SGC
-      - gc: grand-canonical insertion/deletion
-      - lgc: lattice-restricted GC
-    Interleaves chosen MD integrator with MC moves.
+    """Interleave molecular dynamics with Monte Carlo moves on the same atoms.
+
+    The constructor accepts the same structure, calculator, and initial
+    velocity settings as ``MolecularDynamics``.
     """
 
     _MC_Builders = {
@@ -180,6 +213,45 @@ class MCMD(MolecularDynamics):
         report_interval: int | None = None,
         **ensemble_kwargs,
     ):
+        """Run molecular dynamics with scheduled blocks of Monte Carlo moves.
+
+        Parameters
+        ----------
+        ensemble : str
+            MD ensemble and thermostat or barostat settings as described in
+            ``MolecularDynamics.run``.
+        mc_scheme : str
+            ``swap`` accepts identity swaps with nonpositive energy changes.
+            ``canonical`` uses thermal identity swaps. ``sgc`` and ``vcsgc``
+            change species, and ``gc`` inserts or removes atoms.
+        timestep_fs : float, optional
+            Positive MD integration step in femtoseconds.
+        steps : int, optional
+            Total number of MD steps.
+        md_steps : int, optional
+            Positive number of MD steps between Monte Carlo blocks.
+        mc_trials : int, optional
+            Positive number of attempted moves in each Monte Carlo block.
+        dump_interval : int or None, optional
+            A positive interval appends a structure to ``dump.xyz`` on each
+            corresponding MD step.
+        report_interval : int or None, optional
+            A positive interval prints thermodynamic data on each corresponding
+            MD step. Step zero is always reported.
+        **ensemble_kwargs
+            Supply the arguments for the MD ensemble. ``canonical``, ``sgc``,
+            ``vcsgc``, and ``gc`` also require positive ``temperature_K`` in K.
+            ``sgc`` and ``gc`` require a mapping ``mus`` of elemental energy
+            biases in eV. ``vcsgc`` requires dimensionless parameters ``phis``
+            keyed by element and a positive dimensionless ``kappa``.
+
+        Notes
+        -----
+        Each Monte Carlo block appends acceptance and energy statistics to
+        ``mcmd.out`` in the current working directory. ``gc`` requires a
+        calculator that can handle changes in the atom count. The method
+        updates the structure in place and returns ``None``.
+        """
         atoms = self.atoms
         integrator = self._initialize_integrator(
             ensemble,

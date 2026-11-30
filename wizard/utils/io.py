@@ -2,8 +2,10 @@ from ase import Atoms
 import numpy as np
 
 def write_run(parameters: list[str]):
-    """
-    Write the input parameters to a gpumd file 'run.in'.
+    """Write GPUMD commands to `run.in` in the current directory.
+
+    Each string in `parameters` is written as a line. An existing
+    `run.in` is overwritten.
     """
     with open('run.in','w') as f:
         for i in parameters:
@@ -11,8 +13,22 @@ def write_run(parameters: list[str]):
 
 
 def dump_xyz(filename: str, atoms: Atoms):
-    """
-    Write the atomic positions and other information to a file in XYZ format.
+    """Append one ASE structure to a supported extended XYZ file.
+
+    Every frame stores the cell, periodic boundary flags, element symbols,
+    Cartesian positions in Å, and masses in atomic mass units. Velocities
+    are written as stored when the structure has momenta.
+
+    Entries in `atoms.info` can also supply total `energy` in eV,
+    `forces` in eV/Å, and `stress` in eV/Å³. Stress can be a NumPy
+    array in ASE's six-component Voigt order or a 3×3 array. The virial
+    written in eV is the negative stress tensor multiplied by the cell
+    volume. These quantities are read from metadata rather than calculated.
+
+    Supported optional metadata also include a single-token `config_type`,
+    a scalar `weight` written to two decimal places, a scalar or
+    three-component `mag` per atom, and `group` as a sequence of
+    integer-label arrays with one label per atom in each array.
     """
     def is_valid_key(key: str) -> bool:
         return key in atoms.info and atoms.info[key] is not None
@@ -146,8 +162,19 @@ def _read_mag(words_in_line: list[str], parsed_properties: dict[str, slice]) -> 
         return None
 
 def read_xyz(filename: str) -> list[Atoms]:
-    """
-    Read the atomic positions and other information from a file in XYZ format.
+    """Read all frames of a supported extended XYZ file into ASE structures.
+
+    Each frame requires a quoted `Lattice` and a `Properties` schema with
+    `species` and `pos` columns. The reader defaults to periodic boundaries
+    in all three directions when `pbc` is omitted. Optional `mass` and
+    `vel` columns populate ASE masses and velocities.
+
+    The returned list preserves file order. Each frame stores the supported
+    metadata `energy`, `stress`, `forces`, `group`, `config_type`,
+    `weight`, and `mag` in `atoms.info`. Missing fields have value
+    `None`, and `config_type` is read in lowercase. Either `forces` or
+    `force` is accepted for the per-atom force column. Stress is recovered
+    from the virial and the cell when only a virial is present.
     """
     frames = []
     with open(filename) as f:
