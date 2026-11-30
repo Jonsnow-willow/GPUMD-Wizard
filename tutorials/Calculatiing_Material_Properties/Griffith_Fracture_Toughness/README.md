@@ -26,11 +26,15 @@ ordering in the original notebook.
 
 ## Run the example
 
-From the GPUMD-Wizard repository root:
+Install NumPy and run from the GPUMD-Wizard repository root. The script reads
+the example inputs from its `POTENTIALS` and `CRACK_SYSTEMS` tables.
 
 ```bash
 python tutorials/Calculatiing_Material_Properties/Griffith_Fracture_Toughness/griffith_toughness.py
 ```
+
+The output is a terminal table of crack compliance in 1/TPa and ideal
+cleavage toughness in MPa√m for seven potential entries and six crack systems.
 
 The input convention is:
 

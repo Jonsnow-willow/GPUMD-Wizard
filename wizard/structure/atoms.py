@@ -99,6 +99,20 @@ SCREW_Z_DISPLACEMENTS = {
 }
 
 class AlloyInfo():
+    """Describe a nominal composition and a crystal prototype.
+
+    Parameters
+    ----------
+    formula : str
+        Element symbols and optional integer ratios, such as `'Cu'` or
+        `'MoNbTaVW'`. A symbol without a number has ratio one.
+    lattice_type : str
+        `'bcc'`, `'fcc'`, or `'hcp'`, case insensitive.
+    *lattice_constant : float
+        Lattice parameter `a` in Å for BCC and FCC. Supply `a` and `c`
+        in Å as separate positional arguments for HCP.
+    """
+
     def __init__(self, formula: str, lattice_type: str, *lattice_constant: float):
         lattice_type = lattice_type.lower()
         if lattice_type not in SUPPORTED_LATTICE_TYPES:
@@ -115,6 +129,15 @@ class AlloyInfo():
             self.compositions.append(int(composition) if composition else 1)
     
     def create_bulk_atoms(self, supercell: tuple = (3, 3, 3)) -> Atoms:
+        """Return a new periodic ASE structure repeated along the three cell vectors.
+
+        `supercell` gives the integer repeat counts. BCC and FCC start from
+        conventional cubic cells, and HCP starts from ASE's hexagonal cell.
+        For alloys, sites are assigned randomly and finite-cell counts can
+        differ from the nominal ratios. The requested formula and lattice
+        label are stored in `atoms.info['nominal_formula']` and
+        `atoms.info['config_type']`.
+        """
         symbol, crystalstructure, lc = self.symbols[0], self.lattice_type, self.lattice_constant
         if crystalstructure == 'hcp':
             atoms = bulk(symbol, crystalstructure, a = lc[0], c = lc[1]) * supercell
@@ -133,6 +156,12 @@ class AlloyInfo():
         return atoms
 
     def get_interstitial_sites(self, supercell: tuple = (3, 3, 3), interstitial_type: str = 'oct') -> np.ndarray:
+        """Return candidate site coordinates in fractional supercell units.
+
+        `supercell` gives the repeat counts along the three cell vectors.
+        `interstitial_type` selects octahedral (`'oct'`) or tetrahedral
+        (`'tet'`) sites. The result has one row of three coordinates per site.
+        """
         sites = np.array(INTERSTITIAL_SITES[self.lattice_type][interstitial_type])
         interstitial_sites = []
         for i in range(supercell[0]):
@@ -147,6 +176,13 @@ class AlloyInfo():
                                         {'symbol': 'C', 'type': 'oct', 'num': 5},
                                         {'symbol': 'H', 'type': 'tet', 'num': 10},
                                   ]) -> Atoms:
+        """Return a new periodic supercell with interstitials at random sites.
+
+        Each entry in `interstitials` supplies an element `symbol`, a site
+        `type` (`'oct'` or `'tet'`), and a site count `num`. The method
+        samples distinct sites from the requested types in the supercell and
+        wraps the resulting atomic positions into that cell.
+        """
         atoms = self.create_bulk_atoms(supercell)
         cell = atoms.get_cell()
         used_sites = set()
@@ -170,6 +206,13 @@ class AlloyInfo():
         return atoms
     
     def create_screw_atoms(self, model: str = 'bulk') -> Atoms:
+        """Return a periodic BCC structure for a predefined screw configuration.
+
+        `model` is `'bulk'` for the reference cell, or `'initial'`,
+        `'one_move'`, or `'dipole_move'` for preset displacements in the
+        same oriented cell. The coordinates and cell are scaled using
+        lattice parameter `a` in Å. Alloy site occupations are random.
+        """
         if self.lattice_type != 'bcc':
             raise ValueError('Screw dislocation atoms are only supported for bcc.')
         model = model.lower()
@@ -216,6 +259,12 @@ class AlloyInfo():
         return f"Formula: {self.formula}, Lattice Type: {self.lattice_type}, Lattice Constant: {self.lattice_constant}"
 
 class Morph():
+    """Operate on the supplied ASE `Atoms` object.
+
+    `atoms` is stored by reference. Structure and velocity methods edit
+    that object in place. `gpumd` prepares files from it.
+    """
+
     def __init__(self, atoms: Atoms):
         if not isinstance(atoms, Atoms):
             raise TypeError("atoms must be an instance of ase.Atoms")
@@ -225,6 +274,35 @@ class Morph():
              'ensemble npt_scr 300 300 200 0 500 2000', 'dump_thermo 1000', 'dump_restart 30000', 
              'dump_exyz 10000','run 30000'], nep_path: str = 'nep.txt', gpumd_path: str = 'gpumd',
               electron_stopping_path: str = 'electron_stopping_fit.txt', run: bool = True):
+        """Create a run directory and optionally launch GPUMD from it.
+
+        Parameters
+        ----------
+        dirname : str
+            Path of a new directory, relative to the caller's working
+            directory if given as a relative path. An existing path raises
+            `FileExistsError`.
+        run_in : list of str
+            GPUMD commands written line by line to `run.in`. A potential
+            command should use the basename of the copied potential file.
+        nep_path : str
+            Required source path of the potential file, even for input
+            preparation with `run=False`.
+        gpumd_path : str
+            Shell command used to launch GPUMD from the run directory when
+            `run=True`. The executable must be available there or on PATH.
+        electron_stopping_path : str
+            Optional source file copied into the run directory if it exists.
+        run : bool
+            With `False`, prepare the input files without an executable.
+
+        Returns
+        -------
+        None
+            The method saves `model.xyz`, `run.in`, and the copied potential
+            in `dirname`. For a launched run, inspect the solver's outputs
+            to determine whether it completed.
+        """
         atoms = self.atoms
         if os.path.exists(dirname):
             raise FileExistsError('Directory already exists')
@@ -244,6 +322,15 @@ class Morph():
         os.chdir(original_directory)
 
     def set_pka(self, energy: float, direction, index: int = None, symbol: str = None):
+        """Set a primary knock-on atom's velocity and remove center-of-mass motion.
+
+        `energy` is the requested kinetic energy in eV before the
+        center-of-mass correction. `direction` is a nonzero Cartesian vector
+        that is normalized internally. Supply a zero-based `index` or let
+        the method select the atom nearest the cell center, optionally
+        limited to `symbol`. The input must already carry velocities, using
+        the GPUMD restart convention of Å/fs.
+        """
         atoms = self.atoms
         direction = np.asarray(direction)
         if atoms.has('momenta') is None:
@@ -278,6 +365,13 @@ class Morph():
         print(f'Velocity: {vx:.4f}, {vy:.4f}, {vz:.4f} (Angstrom/fs)')
        
     def velocity(self, vx: float, vy: float, vz: float, group: int = 0):
+        """Assign Cartesian velocity components to a group and remove net momentum.
+
+        Give the components in the same units as the stored velocities, such
+        as Å/fs for GPUMD restarts. This method expects one group label per
+        atom in a flat `atoms.info['group']` sequence. The center-of-mass
+        correction is applied to all atoms after the assignment.
+        """
         atoms = self.atoms
         if atoms.has('momenta') is None:
             raise ValueError('The velocities of atoms are not set.')
@@ -293,6 +387,7 @@ class Morph():
         atoms.set_velocities(velocities)
 
     def zero_momentum(self):
+        """Subtract the mass-weighted center-of-mass velocity from all atoms."""
         atoms = self.atoms
         if atoms.has('momenta') is None:
             raise ValueError('The velocities of atoms are not set.')
@@ -304,12 +399,17 @@ class Morph():
         atoms.set_momenta(momentum)
     
     def shuffle_symbols(self):
+        """Randomly permute the existing element symbols among atomic sites."""
         atoms = self.atoms
         s = atoms.get_chemical_symbols()
         random.shuffle(s)
         atoms.set_chemical_symbols(s)
 
     def coord_element_set(self, coord, symbol: str):
+        """Change the symbol of the first atom close to Cartesian `coord` in Å.
+
+        The comparison uses NumPy's default `allclose` tolerance.
+        """
         atoms = self.atoms
         for atom in atoms:
             if np.allclose(atom.position, coord):
@@ -317,6 +417,11 @@ class Morph():
                 break
 
     def random_center(self, index: int = None):
+        """Translate a chosen atom to the center of an axis-aligned cell.
+
+        If `index` is omitted, select a random atom. The method wraps all
+        positions componentwise using the diagonal cell lengths.
+        """
         atoms = self.atoms
         if index is None:
             index = np.random.randint(0, len(atoms))
@@ -329,11 +434,18 @@ class Morph():
             atom.position %= atoms.cell.diagonal()
 
     def scale_lattice(self, scale: float):
+        """Multiply the cell vectors and Cartesian positions by `scale`."""
         atoms = self.atoms
         origin_cell = atoms.cell.copy()
         atoms.set_cell(scale * origin_cell, scale_atoms=True)
 
     def create_self_interstitial_atom(self, vector: tuple, symbol: str = None, index: int = 0):
+        """Split the selected site into two atoms using a Cartesian displacement in Å.
+
+        Move atom `index` by `+vector` and append a new atom displaced by
+        `-vector` from the original site. The new atom inherits the element
+        at that site unless `symbol` is supplied.
+        """
         atoms = self.atoms
         if symbol is not None:
             atom = Atom(symbol, atoms[index].position - vector)
@@ -343,6 +455,7 @@ class Morph():
         atoms.append(atom)
 
     def create_random_interstitial(self, symbols: list, num: int = 1):
+        """Append `num` atoms of randomly chosen species 1.2 Å from distinct host atoms."""
         atoms_to_insert = []
         for _ in range(num):
             symbol = random.choice(symbols)
@@ -351,9 +464,11 @@ class Morph():
         self.insert_atoms(atoms_to_insert)
 
     def create_vacancy(self, index: int = 0):
+        """Delete the atom at zero-based `index` from the supplied structure."""
         del self.atoms[index]
 
     def create_vacancies(self, num_vacancies: int):
+        """Delete randomly chosen atoms and return those atoms as a separate ASE structure."""
         atoms = self.atoms
         if num_vacancies > len(atoms):
             raise ValueError("num_vacancies should be less than or equal to the total number of atoms.")
@@ -365,6 +480,11 @@ class Morph():
         return removed_atoms
     
     def insert_atoms(self, atoms_to_insert: list, distance: float = 1.2):
+        """Append the supplied atoms at a distance in Å from randomly chosen hosts.
+
+        Each supplied atom receives a position along a random direction from a
+        distinct host atom. There must be one existing host per inserted atom.
+        """
         indices_to_insert = np.random.choice(len(self.atoms), len(atoms_to_insert), replace=False)
         target_atoms = self.atoms[indices_to_insert]
         for atom_to_insert, target_atom in zip(atoms_to_insert, target_atoms):
@@ -376,5 +496,11 @@ class Morph():
             self.atoms.append(atom_to_insert)
             
     def create_fks(self, num_vacancies: int):
+        """Generate Frenkel pairs by removing atoms and reinserting them near other sites.
+
+        The count is both the number of vacancies and the number of
+        interstitials. Reinsertion uses a 1.2 Å displacement from randomly
+        selected, distinct remaining atoms.
+        """
         removed_atoms = self.create_vacancies(num_vacancies)
         self.insert_atoms(removed_atoms)

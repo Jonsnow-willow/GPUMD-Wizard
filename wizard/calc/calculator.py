@@ -22,50 +22,46 @@ from ..utils.io import dump_xyz
 from ..utils.tools import plot_band_structure
 
 class MaterialCalculator():
+    """Evaluate material properties with an ASE calculator."""
+
     def __init__(self, 
                  atoms: Atoms, 
                  calculator: Calculator, 
                  clamped: bool = False, 
                  **kwargs):
         """
-        A wrapper class for performing energy calculations on atomic structures.
+        Prepare an atomic structure as the reference for property calculations.
 
-        This class writes results to two files for consistency:
-
-        - ``MaterialProperties.xyz``  
-        Contains structures generated during calculations (e.g., relaxed
-        configurations, defected cells, EOS scaling). Each call appends
-        the latest structure in XYZ format.
-
-        - ``MaterialProperties.out``  
-        Contains textual property summaries such as lattice constants,
-        ground-state energy, defect formation energies, elastic constants,
-        and other scalar quantities. Consecutive results for this calculator
-        share a heading with the material, configuration and input atom count.
+        Property methods may append structures to ``MaterialProperties.xyz``
+        and text summaries to ``MaterialProperties.out`` in the current working
+        directory. Plot and curve methods also write task-specific files.
 
         Parameters
         ----------
         atoms : Atoms
-            ASE Atoms object representing the structure.
+            Input ASE structure, which is copied before attaching the calculator.
         calculator : Calculator
-            ASE calculator to be attached to the atoms.
+            ASE calculator that supplies potential energy. Relaxation and phonons
+            require forces, and variable-cell relaxation also requires stress.
         clamped : bool, optional
-            If True, skip structural relaxation (default: False).
+            If True, evaluate the input geometry as the reference without an
+            initial relaxation. Individual property methods may still relax
+            their own structures.
         **kwargs : dict
-            Additional keyword arguments to be handed over to the minimizer; possible arguments can be found
-            in the `ASE documentation <https://wiki.fysik.dtu.dk/ase/ase/optimize.html>`_
-            https://wiki.fysik.dtu.dk/ase/ase/filters.html#the-frechetcellfilter-class.
+            Settings for ``wizard.core.minimize.relax``, such as ``fmax``,
+            ``steps``, and ``require_convergence``. Individual methods may
+            impose constraints or use a separate solver's defaults.
 
         Attributes
         ----------
         atoms : Atoms
-            The relaxed (or unrelaxed if clamped=True) structure.
+            The reference structure used for property calculations.
         calc : Calculator
             The calculator used for energy evaluation.
         kwargs : dict
             Relaxation keyword arguments.
         atom_energy : float
-            Energy per atom (eV/atom).
+            Reference energy per atom (eV/atom).
         info : str
             Output label composed from formula and config_type.
         """
@@ -145,10 +141,13 @@ class MaterialCalculator():
         """
         Calculate reference energies of isolated atoms for each element type.
 
+        Evaluate one atom per element in a periodic cubic cell of side 20 Å.
+        Append the structures and energies to the XYZ and text reports.
+
         Returns
         -------
         list[str]
-            Report lines with the isolated-atom reference energy for each element.
+            Report lines with isolated-atom reference energies in eV.
         """
         output = ["  Isolated atom energies (eV)"]
         for symbol in self.symbols:
@@ -161,13 +160,15 @@ class MaterialCalculator():
     
     def lattice_constant(self) -> list[str]:
         """
-        Report basic lattice properties of the current structure.
+        Report the reference cell geometry and potential energy per atom.
+
+        Append the reference structure and values to the XYZ and text reports.
 
         Returns
         -------
         list[str]
-            Lines with formatted lattice parameters, angles, ratios, volume,
-            and ground-state energy.
+            Formatted cell lengths (Å), angles (degrees), length ratios,
+            volumes (Å³ and Å³/atom), and energy (eV/atom).
         """
         atoms = self.atoms
         atom_energy = self.atom_energy
@@ -189,21 +190,21 @@ class MaterialCalculator():
     
     def elastic_constant(self, epsilon: float = 1e-3) -> dict:
         """
-        Compute elastic stiffness constants using the calorine package.
+        Compute elastic stiffness using strained structures and calorine.
+
+        The strain calculations use calorine's default relaxation settings.
+        Append the reference structure and selected stiffness components to the
+        XYZ and text reports.
 
         Parameters
         ----------
         epsilon : float, optional
-            Strain amplitude for finite-difference calculation (default 1e-3).
+            Dimensionless strain amplitude (default 1e-3).
 
         Returns
-        
         dict
-        A dictionary with two keys:
-        - 'Cij' : np.ndarray
-            The full elastic stiffness tensor (in GPa).
-        - 'output' : list[str]
-            Lines with formatted elastic constants (in GPa), 
+            ``Cij`` is the 6-by-6 stiffness tensor in GPa, in Voigt order
+            (xx, yy, zz, yz, xz, xy). ``output`` contains the text report lines.
         """
         atoms = self.atoms.copy()
         atoms.calc = self.calc
@@ -222,16 +223,18 @@ class MaterialCalculator():
     
     def eos_curve(self) -> str:
         """
-        Generate an equation-of-state (EOS) curve by scaling the unit cell.
+        Sample energy versus volume by scaling the reference structure.
 
-        Results:
-        - Data written to 'eos_curve_out/{info}_eos_curve.out'
-        - Figure saved as 'eos_curve_png/{info}_eos_curve.png'
+        Scale the cell and atomic positions uniformly from 0.90 to 1.19 in
+        steps of 0.01, and evaluate the energy at each geometry. Append each
+        configuration to ``MaterialProperties.xyz`` and write the sampled
+        volume (Å³/atom) and energy (eV/atom) to
+        ``eos_curve_out/{info}_eos_curve.out``.
 
         Returns
         -------
         str
-            Path to the saved EOS curve figure (PNG).
+            Path to ``eos_curve_png/{info}_eos_curve.png``.
         """
         atoms = self.atoms.copy()
         atoms.calc = self.calc
@@ -262,11 +265,13 @@ class MaterialCalculator():
     
     def dimer_curve(self, distances: np.ndarray = np.arange(1.2, 2.8, 0.1)) -> list[str]:
         """
-        Generate energy curves for dimers of each element type in the structure.
-        For each unique pair of elements (including self-pairs), this method creates a dimer structure, calculates its energy at various interatomic distances, and saves the results.
-        Results:
-        - Data written to 'dimer_curve_out/{s1}_{s2}_dimer.out' for each pair of elements s1 and s2.
-        - Figures saved as 'dimer_curve_png/{s1}_{s2}_dimer.png' for each pair of elements s1 and s2.
+        Sample dimer energies for each unique pair of elements, including self-pairs.
+
+        Append the configurations to ``MaterialProperties.xyz`` and write each
+        pair's data to ``dimer_curve_out/{s1}_{s2}_dimer.out``. The numerical
+        energies in these files are per atom (eV/atom), although the header says
+        ``Energy(eV)``.
+
         Parameters
         ----------
         distances : array-like, optional
@@ -275,7 +280,7 @@ class MaterialCalculator():
         Returns
         -------
         list[str]
-            A list of file paths to the saved dimer curve figures (PNG).
+            Paths to the PNG figures in ``dimer_curve_png``.
         """
         fig_paths = []
         os.makedirs('dimer_curve_out', exist_ok=True)
@@ -312,26 +317,24 @@ class MaterialCalculator():
 
     def phonon_dispersion(self, special_points: dict = None, labels_path: list = None) -> str:
         """
-        Calculate and plot the phonon dispersion relation using PhonoCalc.
+        Plot phonon dispersion from finite-displacement forces using Phonopy.
+
+        The input structure sets the calculation cell, so supply a supercell
+        appropriate for the potential and material.
 
         Parameters
         ----------
         special_points : dict[str, tuple[float, float, float]] | None
-            High-symmetry points in fractional reciprocal coordinates.
-            Example for bcc:
-                {'G': (0, 0, 0), 
-                 'H': (0.5, -0.5, 0.5), 
-                 'N': (0, 0, 0.5), 
-                 'P': (0.25, 0.25, 0.25)},
+            Labels and points in fractional reciprocal coordinates. If None,
+            use the special points of the detected Bravais lattice.
         labels_path : list[list[str]] | None
-            Band path as a list of label sequences.
-            Example for bcc:
-                [[['N', 'G', 'H' ,'P', 'G']]]
+            Connected paths as lists of labels, for example
+            ``[['N', 'G', 'H', 'P', 'G']]`` for bcc. If None, use the ASE band path.
 
         Returns
         -------
         str
-            Path to the saved phonon dispersion figure (PNG).
+            Path to ``phonon/{info}_phono.png``.
         """
         atoms = self.atoms.copy()
         calc = self.calc
@@ -341,24 +344,31 @@ class MaterialCalculator():
              
     def formation_energy_surface(self, hkl: tuple = (1, 0, 0), layers: int = 10, shuffle_symbols: bool = False) -> float:
         """
-        Calculate the surface formation energy of a given Miller index (hkl) using the slab method.
+        Calculate the mean surface formation energy of the two slab faces.
+
+        Relax the periodic bulk reference and a copy with vacuum at fixed
+        cells. Divide the energy difference by twice the in-plane area.
+        Append both structures to ``MaterialProperties.xyz`` and report the
+        result in J/m² in ``MaterialProperties.out``.
+
         Parameters
         ----------
         hkl : tuple[int, int, int], optional
             Miller index of the surface (default: (1, 0, 0)).
-            ASE uses three-index Miller indices. For hcp, common inputs are:
-            basal (0001) -> (0, 0, 1), prismatic (10-10) -> (1, 0, 0),
-            first-order pyramidal (10-11) -> (1, 0, 1),
-            second-order pyramidal (11-22) -> (1, 1, 2).
+            Use three-index ASE notation. For hcp, basal, prismatic,
+            first-order pyramidal, and second-order pyramidal examples are
+            ``(0, 0, 1)``, ``(1, 0, 0)``, ``(1, 0, 1)``, and ``(1, 1, 2)``.
         layers : int, optional
-            Number of atomic layers in the slab (default: 10).
+            Number of equivalent layers for ASE's oriented bulk repeat
+            (default: 10, minimum: 1).
         shuffle_symbols : bool, optional
-            Whether to randomly shuffle atomic symbols in the bulk structure before creating the slab (default: False). 
-            This can be useful for disordered materials to get a more representative surface energy.
+            If True, randomly assign the existing symbols to sites before
+            copying the bulk to the slab. The same assignment is used in both.
+
         Returns
         -------
         float
-            Surface formation energy in J/m².
+            Surface formation energy in meV/Å².
         """
         if layers < 1:
             raise ValueError('layers must be positive')
@@ -408,7 +418,13 @@ class MaterialCalculator():
 
     def formation_energy_vacancy(self, index: int = 0) -> float:
         """
-        Calculate the vacancy formation energy by removing an atom at the specified index and relaxing the structure.
+        Remove one atom and relax the vacancy structure.
+
+        Subtract the number of remaining atoms times ``self.atom_energy``
+        from the defect energy. For alloys this is a composition-averaged
+        reference. Append the defect structure and result to the XYZ and text
+        reports.
+
         Parameters
         ----------
         index : int, optional
@@ -428,17 +444,22 @@ class MaterialCalculator():
 
     def formation_energy_divacancies(self, index0: int = 0, index1: int = 1) -> float:
         """
-        Calculate the divacancy formation energy by removing two atoms at the specified indices and relaxing the structure.
+        Remove two atoms and relax the divacancy structure.
+
+        Use the same per-atom reference as ``formation_energy_vacancy`` and
+        append the defect structure and result to the XYZ and text reports.
+
         Parameters
         ----------
+        index0 : int, optional
+            First site in the reference structure (default: 0).
         index1 : int, optional
-            Index of the first atom to remove for divacancy formation (default: 0).
-        index2 : int, optional
-            Index of the second atom to remove for divacancy formation (default: 1).
+            Second site in the reference structure (default: 1).
+
         Returns
         -------
         float
-            mono-vacancy formation energy in eV.
+            Total divacancy formation energy in eV.
         """
         atoms = self.atoms.copy()
         index0, index1 = sorted((index0, index1))
@@ -457,17 +478,26 @@ class MaterialCalculator():
 
     def migration_energy_vacancy(self, index0: int = 0, index1: int = 1) -> list[float]:
         """
-        Calculate the migration energy of a vacancy by performing a NEB calculation.
+        Calculate a vacancy migration path using climbing-image NEB.
+
+        The endpoint setup assigns the species from ``index0`` to ``index1``.
+        Choose same-species sites to retain the expected alloy composition.
+        The final endpoint and NEB use the relaxed initial endpoint's cell.
+        Append the images to ``MaterialProperties.xyz``, write the energy
+        span to ``MaterialProperties.out``, and save a plot under
+        ``migration_energy_vacancy/``.
+
         Parameters
         ----------
         index0 : int, optional
             Index of the atom to be removed for the initial vacancy (default: 0).
         index1 : int, optional
             Index of the neighboring site to which the vacancy migrates (default: 1).
+
         Returns
         -------
-        float      
-            Vacancy migration energy in eV.
+        numpy.ndarray
+            Image energies in eV relative to the lowest-energy image.
         """
 
         os.makedirs('migration_energy_vacancy', exist_ok=True)
@@ -521,13 +551,20 @@ class MaterialCalculator():
     
     def formation_energy_sia(self, vector: tuple = (1, 1, 1), index: int = 0) -> float:
         """
-        Calculate the self-interstitial atom (SIA) formation energy by adding an atom at the specified index.
+        Form a split self-interstitial and relax the resulting structure.
+
+        Use the same per-atom reference as ``formation_energy_vacancy`` and
+        append the defect structure and result to the XYZ and text reports.
+
         Parameters
         ----------
-        vector : tuple[int, int, int], optional
-            Relative position vector (in lattice units) from the original atom to the interstitial site (default: (1, 0, 0)).
+        vector : tuple[float, float, float], optional
+            Cartesian displacement in Å. The existing and added atoms are
+            placed at plus and minus this displacement from the selected site
+            (default: ``(1, 1, 1)``).
         index : int, optional
-            Index of the original atom to which the interstitial atom is added (default: 0).
+            Index of the site that supplies the new atom's species (default: 0).
+
         Returns
         -------
         float
@@ -545,12 +582,31 @@ class MaterialCalculator():
         return formation_energy
     
 class AlloyCalculator(MaterialCalculator):
+    """Build an alloy reference structure and evaluate its properties."""
+
     def __init__(self, 
                  alloy_info: AlloyInfo,
                  calculator: Calculator,
                  supercell: tuple = (3, 3, 3), 
                  clamped: bool = False,
                  **kwargs): 
+        """
+        Initialize from a composition and lattice description.
+
+        Parameters
+        ----------
+        alloy_info : AlloyInfo
+            Composition, lattice type, and lattice parameters. For a
+            multicomponent alloy, site occupations are sampled at construction.
+        calculator : Calculator
+            ASE calculator for the reference and derived structures.
+        supercell : tuple[int, int, int], optional
+            Repeat counts along the three cell vectors (default: ``(3, 3, 3)``).
+        clamped : bool, optional
+            If True, use the generated geometry as the initial reference.
+        **kwargs : dict
+            Relaxation settings as in ``MaterialCalculator``.
+        """
         if not isinstance(alloy_info, AlloyInfo):
             raise TypeError('Input alloy_info must be an AlloyInfo object'
                             f', not type {type(alloy_info)}.')
@@ -561,6 +617,31 @@ class AlloyCalculator(MaterialCalculator):
         super().__init__(atoms, calculator, clamped, **kwargs)
 
     def formation_energy_interstitial(self, symbol: str, interstitial_type: str, num: int = 1, chemical_potential: float = None) -> float:
+        """
+        Add interstitial atoms at sampled sites and relax the structure.
+
+        Subtract the perfect supercell energy and the added atoms' chemical
+        potential from the defect energy. Append the relaxed structure and
+        formation energy to the XYZ and text reports.
+
+        Parameters
+        ----------
+        symbol : str
+            Element symbol of the added atoms.
+        interstitial_type : {'oct', 'tet'}
+            Octahedral or tetrahedral sites for the reference lattice.
+        num : int, optional
+            Number of distinct sites sampled without replacement (default: 1).
+        chemical_potential : float or None, optional
+            Chemical potential of the added species in eV/atom. Required for
+            alloys and foreign species. A same-species interstitial in a pure
+            host uses the reference energy per atom when this is None.
+
+        Returns
+        -------
+        float
+            Total formation energy in eV for all added atoms.
+        """
         if chemical_potential is None:
             if len(self.symbols) == 1 and self.symbols[0] == symbol:
                 chemical_potential = self.atom_energy
@@ -590,6 +671,33 @@ class AlloyCalculator(MaterialCalculator):
     
     def stacking_fault(self, a: tuple, b: tuple, miller: tuple, distance: float) -> np.ndarray:
         '''
+        Sample the stacking-fault energy along an in-plane displacement.
+
+        Append the relaxed configurations to ``MaterialProperties.xyz``, write
+        the peak energy in meV/Å² to ``MaterialProperties.out``, and save a plot
+        in the working directory.
+
+        Parameters
+        ----------
+        a, b : tuple
+            In-plane vectors used to construct and orient the slab. The shift
+            is applied along the oriented first vector.
+        miller : tuple
+            Plane indices used as a label in the report and plot filename.
+        distance : float
+            Scale factor for the total displacement. The scan uses
+            ``distance * numpy.linalg.norm(a)`` as its endpoint.
+
+        Returns
+        -------
+        numpy.ndarray
+            Eleven energies in eV/Å² relative to the unshifted slab, normalized
+            by twice the in-plane cell area.
+
+        Notes
+        -----
+        Example cut vectors and plane labels:
+
         ---------------------------------------------------------------------------------------------------
         For FCC-Al                  |   For BCC-Nb
         surf. I        surf. II     |   surf. I              surf. II            surf. III
@@ -698,9 +806,41 @@ class AlloyCalculator(MaterialCalculator):
         return energies
     
     def bcc_metal_screw_dipole_move(self, image_count: int = 15) -> np.ndarray:
+        """
+        Evaluate a BCC screw-dislocation dipole's migration path using NEB.
+
+        Append the images and barrier to the XYZ and text reports and save a
+        plot in the current directory.
+
+        Parameters
+        ----------
+        image_count : int, optional
+            Number of intermediate images between the two endpoints.
+
+        Returns
+        -------
+        numpy.ndarray
+            Image energies relative to the initial image in eV per dislocation.
+        """
         return self._bcc_metal_screw_move('dipole_move', energy_divisor=2.0, image_count=image_count)
     
     def bcc_metal_screw_one_move(self, image_count: int = 15) -> np.ndarray:
+        """
+        Evaluate the path for moving one BCC screw dislocation using NEB.
+
+        Append the images and barrier to the XYZ and text reports and save a
+        plot in the current directory.
+
+        Parameters
+        ----------
+        image_count : int, optional
+            Number of intermediate images between the two endpoints.
+
+        Returns
+        -------
+        numpy.ndarray
+            Image energies relative to the initial image in eV.
+        """
         return self._bcc_metal_screw_move('one_move', image_count=image_count)
 
     
