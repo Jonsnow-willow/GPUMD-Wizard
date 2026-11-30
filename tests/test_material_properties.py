@@ -50,14 +50,15 @@ def test_clamped_energy_and_lattice_report(tmp_path):
     # Construction must not attach a calculator or relax the caller's structure.
     assert atoms.calc is None
     np.testing.assert_allclose(atoms.positions, reference.positions, atol=1e-12)
-    assert f"a={a:.4f} Å  b={a:.4f} Å  c={a:.4f} Å" in output
-    assert "α=90.00°  β=90.00°  γ=90.00°" in output
-    assert f"V/atom={a**3 / 4:.3f} Å³/atom" in output
-    match = re.search(r"Ground_State_Energy:\s+([-\d.]+) eV/atom", output)
+    assert f"a = {a:.4f}    b = {a:.4f}    c = {a:.4f}" in output
+    assert "α = 90.00    β = 90.00    γ = 90.00" in output
+    assert f"{a**3 / 4:.3f} Å³/atom" in output
+    match = re.search(r"Energy per atom\s+([-\d.]+) eV/atom", output)
     assert match is not None
     # The public report rounds energies to four decimal places.
     assert float(match.group(1)) == pytest.approx(expected_energy, abs=5.1e-5)
-    assert (tmp_path / "MaterialProperties.out").read_text(encoding='UTF-8') == output + "\n"
+    report = (tmp_path / "MaterialProperties.out").read_text(encoding="utf-8")
+    assert report == "Cu · 4 atoms\n\n" + output + "\n"
 
     frames = read(tmp_path / "MaterialProperties.xyz", index=":")
     assert len(frames) == 1
@@ -129,6 +130,25 @@ def test_elastic_constants_match_energy_curvature(equilibrium_lattice_constant):
     np.testing.assert_allclose(np.diag(stiffness)[3:], stiffness[3, 3], atol=1e-6)
     assert np.linalg.eigvalsh(stiffness).min() > 0
     np.testing.assert_allclose(calculator.atoms.cell, atoms.cell, atol=1e-12)
+
+
+@pytest.mark.parametrize("indices", [(1, 1, 1), (1, 1, 2)])
+def test_surface_reference_matches_periodic_copper(
+    tmp_path, equilibrium_lattice_constant, indices
+):
+    atoms = bulk("Cu", "fcc", a=equilibrium_lattice_constant, cubic=True)
+    calculator = MaterialCalculator(atoms, EMT(), clamped=True)
+    surface_energy = calculator.formation_energy_surface(indices)
+
+    periodic, slab = read(tmp_path / "MaterialProperties.xyz", index=":")
+    assert tuple(periodic.pbc) == (True, True, True)
+    assert tuple(slab.pbc) == (True, True, False)
+    assert len(periodic) == len(slab)
+    periodic.calc = EMT()
+    assert periodic.get_potential_energy() / len(periodic) == pytest.approx(
+        calculator.atom_energy, abs=1e-7
+    )
+    assert np.isfinite(surface_energy) and surface_energy > 0
 
 
 def test_eos_artifacts_match_independent_ase_energies(tmp_path):

@@ -126,12 +126,11 @@ were interchangeable.
 
 For provenance, the bundled potential used for this run has SHA-256
 `8fe9ffa43a1675ec4d6b657ec463da7aefa8d2752bee912e1d371c3b038be1d9`.
-The unchanged historical
+The refreshed
 [`MaterialProperties.out`](Calculatiing_Material_Properties/MoNbTaVW/MaterialProperties.out)
-reports a lattice constant of 2.9970 Å and C11/C12/C44 of
-281.68/153.16/22.41 GPa. Its complete execution environment is not recorded, and
-the elastic values differ from this rerun by approximately 1%; the table above
-is the baseline for the documented procedure and environment.
+reports a lattice constant of 2.9967 Å and C11/C12/C44 of
+284.54/154.77/22.62 GPa for the two-atom V cell, matching the reference above
+to the displayed precision.
 
 ## Larger tutorial runs
 

@@ -1,66 +1,111 @@
- V         Lattice_Constants: 2.9970 A
-           Ground_State_Energy: -8.9915 eV
- V         C11:  281.68 GPa
-           C12:  153.16 GPa
-           C13:  153.16 GPa
-           C33:  281.68 GPa
-           C44:   22.41 GPa
-           C66:   22.41 GPa
- V         Formation_Energy_Vacancy: 2.5920 eV
- V         Migration_Energy_(V-Vacancy): 0.5316 eV
- Nb        Lattice_Constants: 3.3080 A
-           Ground_State_Energy: -10.2170 eV
- Nb        C11:  240.49 GPa
-           C12:  131.71 GPa
-           C13:  131.71 GPa
-           C33:  240.49 GPa
-           C44:   12.34 GPa
-           C66:   12.34 GPa
- Nb        Formation_Energy_Vacancy: 2.8217 eV
- Nb        Migration_Energy_(Nb-Vacancy): 0.6805 eV
- Mo        Lattice_Constants: 3.1640 A
-           Ground_State_Energy: -10.9367 eV
- Mo        C11:  471.93 GPa
-           C12:  155.73 GPa
-           C13:  155.73 GPa
-           C33:  471.93 GPa
-           C44:  107.38 GPa
-           C66:  107.38 GPa
- Mo        Formation_Energy_Vacancy: 2.7948 eV
- Mo        Migration_Energy_(Mo-Vacancy): 1.4436 eV
- Ta        Lattice_Constants: 3.3200 A
-           Ground_State_Energy: -11.8115 eV
- Ta        C11:  253.71 GPa
-           C12:  161.18 GPa
-           C13:  161.18 GPa
-           C33:  253.71 GPa
-           C44:   71.20 GPa
-           C66:   71.20 GPa
- Ta        Formation_Energy_Vacancy: 2.9669 eV
- Ta        Migration_Energy_(Ta-Vacancy): 0.8662 eV
- W         Lattice_Constants: 3.1860 A
-           Ground_State_Energy: -12.9560 eV
- W         C11:  527.46 GPa
-           C12:  200.21 GPa
-           C13:  200.21 GPa
-           C33:  527.46 GPa
-           C44:  148.35 GPa
-           C66:  148.35 GPa
- W         Formation_Energy_Vacancy: 3.2435 eV
- W         Migration_Energy_(W-Vacancy): 2.0498 eV
+V · BCC bulk · 2 atoms
 
- VNbMoTaW  Isolated_Atom_Energies (eV):
-   V  Atom Energy: -3.6090 eV
-   Nb Atom Energy: -3.2257 eV
-   Mo Atom Energy: -4.6525 eV
-   Ta Atom Energy: -3.6968 eV
-   W  Atom Energy: -4.5773 eV
- VNbMoTaW  Lattice_Constants: 9.5850 A
-           Ground_State_Energy: -10.9930 eV
- VNbMoTaW  C11:  358.68 GPa
-           C12:  146.69 GPa
-           C13:  146.61 GPa
-           C33:  360.46 GPa
-           C44:   44.62 GPa
-           C66:   45.51 GPa
- VNbMoTaW  Formation_Energy_Vacancy: 1.3299 eV
+  Cell lengths (Å)        a = 2.9967    b = 2.9967    c = 2.9967    mean = 2.9967
+  Cell angles (°)         α = 90.00    β = 90.00    γ = 90.00
+  Cell ratios             b/a = 1.000000    c/a = 1.000000
+  Volume                  26.911 Å³    13.456 Å³/atom
+  Energy per atom         -8.9915 eV/atom
+
+  Elastic constants (GPa)
+    C11 =  284.54    C12 =  154.77    C13 =  154.77
+    C33 =  284.54    C44 =   22.62    C66 =   22.62
+
+V · BCC bulk · 54 atoms
+
+  Vacancy formation energy    2.5920 eV    V[0]
+
+  Vacancy migration energy    0.5316 eV    V, sites 0 → 1
+
+Nb · BCC bulk · 2 atoms
+
+  Cell lengths (Å)        a = 3.3078    b = 3.3078    c = 3.3078    mean = 3.3078
+  Cell angles (°)         α = 90.00    β = 90.00    γ = 90.00
+  Cell ratios             b/a = 1.000000    c/a = 1.000000
+  Volume                  36.191 Å³    18.096 Å³/atom
+  Energy per atom         -10.2170 eV/atom
+
+  Elastic constants (GPa)
+    C11 =  240.33    C12 =  131.67    C13 =  131.67
+    C33 =  240.33    C44 =   12.21    C66 =   12.21
+
+Nb · BCC bulk · 54 atoms
+
+  Vacancy formation energy    2.8217 eV    Nb[0]
+
+  Vacancy migration energy    0.6805 eV    Nb, sites 0 → 1
+
+Mo · BCC bulk · 2 atoms
+
+  Cell lengths (Å)        a = 3.1636    b = 3.1636    c = 3.1636    mean = 3.1636
+  Cell angles (°)         α = 90.00    β = 90.00    γ = 90.00
+  Cell ratios             b/a = 1.000000    c/a = 1.000000
+  Volume                  31.663 Å³    15.832 Å³/atom
+  Energy per atom         -10.9367 eV/atom
+
+  Elastic constants (GPa)
+    C11 =  472.28    C12 =  155.43    C13 =  155.43
+    C33 =  472.28    C44 =  107.50    C66 =  107.50
+
+Mo · BCC bulk · 54 atoms
+
+  Vacancy formation energy    2.7948 eV    Mo[0]
+
+  Vacancy migration energy    1.4436 eV    Mo, sites 0 → 1
+
+Ta · BCC bulk · 2 atoms
+
+  Cell lengths (Å)        a = 3.3200    b = 3.3200    c = 3.3200    mean = 3.3200
+  Cell angles (°)         α = 90.00    β = 90.00    γ = 90.00
+  Cell ratios             b/a = 1.000000    c/a = 1.000000
+  Volume                  36.595 Å³    18.297 Å³/atom
+  Energy per atom         -11.8115 eV/atom
+
+  Elastic constants (GPa)
+    C11 =  253.52    C12 =  161.04    C13 =  161.04
+    C33 =  253.52    C44 =   71.33    C66 =   71.33
+
+Ta · BCC bulk · 54 atoms
+
+  Vacancy formation energy    2.9669 eV    Ta[0]
+
+  Vacancy migration energy    0.8662 eV    Ta, sites 0 → 1
+
+W · BCC bulk · 2 atoms
+
+  Cell lengths (Å)        a = 3.1856    b = 3.1856    c = 3.1856    mean = 3.1856
+  Cell angles (°)         α = 90.00    β = 90.00    γ = 90.00
+  Cell ratios             b/a = 1.000000    c/a = 1.000000
+  Volume                  32.329 Å³    16.165 Å³/atom
+  Energy per atom         -12.9560 eV/atom
+
+  Elastic constants (GPa)
+    C11 =  527.84    C12 =  200.02    C13 =  200.02
+    C33 =  527.84    C44 =  148.34    C66 =  148.34
+
+W · BCC bulk · 54 atoms
+
+  Vacancy formation energy    3.2435 eV    W[0]
+
+  Vacancy migration energy    2.0498 eV    W, sites 0 → 1
+
+VNbMoTaW · BCC bulk · 54 atoms
+  Actual composition        Mo11Nb11Ta11V11W10
+
+  Isolated atom energies (eV)
+    Mo  -4.6525
+    Nb  -3.2257
+    Ta  -3.6968
+    V   -3.6090
+    W   -4.5773
+
+  Cell lengths (Å)        a = 9.5860    b = 9.5823    c = 9.5879    mean = 9.5854
+  Cell angles (°)         α = 90.00    β = 90.09    γ = 90.17
+  Cell ratios             b/a = 0.999621    c/a = 1.000201
+  Volume                  880.696 Å³    16.309 Å³/atom
+  Energy per atom         -10.9930 eV/atom
+
+  Elastic constants (GPa)
+    C11 =  358.88    C12 =  146.48    C13 =  146.41
+    C33 =  360.66    C44 =   44.50    C66 =   45.41
+
+  Vacancy formation energy    1.3299 eV    V[0]
