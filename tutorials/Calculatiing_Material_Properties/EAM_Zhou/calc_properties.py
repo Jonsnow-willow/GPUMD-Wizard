@@ -30,7 +30,7 @@ def main():
                 "pair_coeff * * potentials/" + alloy_info.formula + ".eam.alloy " + alloy_info.formula]
         calc = LAMMPSlib(lmpcmds=cmds, log_file='log.' + alloy_info.formula, keep_alive=True)
         material_calculator = MaterialCalculator(atoms, calc)
-        material_calculator.lattice_constant()
+        material_calculator.lattice_constant(epsilon=1e-2)
         material_calculator.elastic_constant()
         material_calculator.eos_curve()
         for miller in millers:
