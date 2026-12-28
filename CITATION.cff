@@ -5,6 +5,8 @@ title: "GPUMD-Wizard: A Python package for atomistic modeling and material-prope
 authors:
   - family-names: "Liu"
     given-names: "Jiahui"
+    orcid: "https://orcid.org/0009-0001-3396-3482"
+    affiliation: "Zhongguancun Institute of Artificial Intelligence, Beijing, China"
 repository-code: "https://github.com/Jonsnow-willow/GPUMD-Wizard"
-# The source license is provided in LICENSE (GNU Affero GPL v3).
-version: "2.0.0"
+license: AGPL-3.0-only
+version: "3.0.0"

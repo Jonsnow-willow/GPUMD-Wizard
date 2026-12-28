@@ -8,6 +8,7 @@ tags:
   - materials workflows
 authors:
   - name: Jiahui Liu
+    orcid: "0009-0001-3396-3482"
     affiliation: 1
     corresponding: true
 affiliations:
